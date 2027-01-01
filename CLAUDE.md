@@ -12,8 +12,8 @@ This repository is public. Never put the user's answers, goals or habits in code
 ## How to work on it
 - Build in phases, stop after each, and ask "What still doesn't feel like yours?" Plain English. Suggest extra features only at the end of a phase.
 - 1 (done): editable areas, trackers and rules; XP, levels, badges, quests, rewards; one-tap Today; "I'm bored"; offline.
-- 2: Edit mode for the home screen, themes, tone, celebration style, modes, charts, heatmap, a wall of wins.
-- 3: onboarding redo, whys, one-year vision, habit swaps. 4: insights, suggestions, monthly reset, weekly review, backup reminder, app lock.
+- 2: Edit mode for the home screen, themes, tone, celebration style, modes, charts, heatmap, a wall of wins. Comeback bonus XP for the first win after a slip or gap. After a slip, lead with the overall record, streak second. A bad-day minimum per goal that still counts (with modes). One or two planned passes a month on “do” goals, so a logged miss doesn’t reset the streak; never on avoid goals.
+- 3: onboarding redo, whys, one-year vision, habit swaps, an if-then plan per goal (when, where, likely obstacle, what to do). 4: insights, suggestions, monthly reset, weekly review, backup reminder, app lock.
 - Priorities: few taps, simple, adult look. Customizing stays under Edit; the daily check-in stays under 30 seconds.
 - Voice (`src/voice.ts`): tough and data-driven about the next move, never about the person. Never shame.
 
