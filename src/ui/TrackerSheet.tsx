@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Day, Entry, Goal } from '../types'
 import { addSession, isYesNo, removeEntry, saveDay, type DayInput } from '../actions'
 import { addDays, canEdit, formatDay, relativeDay } from '../logic/days'
+import { winName } from '../logic/ideas'
+import { db } from '../db'
 import { isScheduled, isSessions, isWeekly } from '../logic/stats'
 import { voice } from '../voice'
 import { Field, LOG_NAMES, Picks, Sheet, Stepper, num, parseNum, plural, tone, useData, withUnit } from './shared'
@@ -16,7 +18,7 @@ export function TrackerSheet({ goalId, day: startDay, onClose }: { goalId: strin
   const saved = goal.weeklySpend ? Math.floor((goal.weeklySpend / 7) * s.cleanDays) : 0
   const xp = events.reduce((n, e) => n + (e.goalId === goal.id ? e.xp : 0), 0)
   const facts = [
-    goal.kind !== 'steps' && !goal.trend && `${plural(s.streak, 'day')} streak, best ${s.best}`,
+    goal.kind !== 'steps' && !goal.trend && (goal.want === 'atMost' && (goal.per === 'week' || !s.target) ? `${plural(s.streak, 'day')} without it, best ${s.best}` : `${plural(s.streak, 'day')} streak, best ${s.best}`),
     s.window.of > 1 && !goal.trend && (isWeekly(goal) ? `Hit ${s.window.wins} of the last ${plural(s.window.of, 'week')}` : `Won ${s.window.wins} of the last ${plural(s.window.of, 'day')}`),
     !goal.trend && s.wins > 0 && (isWeekly(goal) ? `${plural(s.sessions, 'log')} in total` : `${plural(s.wins, 'win')} in total`),
     xp > 0 && `${xp.toLocaleString()} XP earned`,
@@ -66,7 +68,7 @@ function DayForm({ goal, day, here, onClose }: { goal: Goal; day: Day; here: Ent
   const save = async (input: DayInput) => {
     onClose()
     const o = saveDay(goal, day, { ...input, note: input.note?.trim() || undefined })
-    await run(goal.name, o)
+    await run(input.value === 0 ? winName(goal) : goal.name, o)
   }
   const clear = now && <button type="button" className="key-quiet mt-2 w-full" onClick={() => { onClose(); run(`${goal.name}: not logged`, removeEntry(goal, now)) }}>Set back to not logged</button>
 
@@ -105,7 +107,9 @@ function DayForm({ goal, day, here, onClose }: { goal: Goal; day: Day; here: Ent
             onClose()
             const o = await saveDay(goal, day, { value: avoid ? (numbers ? amount : 1) : 0, trigger, note: note.trim() || undefined })
             const s = statsOf(goal)
-            if (o.earned.length) run(goal.name, Promise.resolve(o))
+            const held = (await db.entries.get(`${goal.id}:${day}`))?.result === 'open'
+            if (held) toast(voice.held, [{ label: 'Undo', do: o.undo }])
+            else if (o.earned.length) run(goal.name, Promise.resolve(o))
             else toast(voice.slip({ ...s, window: { wins: s.window.wins - (now?.result === 'win' ? 1 : 0), of: s.window.of + (now ? 0 : 1) } }), [{ label: 'Undo', do: o.undo }])
           }}>Save</button>
         </div>

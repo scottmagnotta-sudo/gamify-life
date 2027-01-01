@@ -19,7 +19,8 @@ export function fromIdea(base: Goal, idea: Idea, s: Pick<Settings, 'pace' | 'wei
       const aim = idea.target ?? 3, pace: Pace = s.pace[base.area] ?? calmPace
       return { ...g, per: 'week', by: 'times', aim, targets: from({ per: 'week' }, startingTarget(0, aim, pace)) }
     }
-    case 'avoid': return { ...g, want: 'atMost', targets: from(g, 0), difficulty: 'hard' }
+    case 'avoid': return { ...g, want: 'atMost', days: idea.days, targets: from(g, 0), difficulty: 'hard' }
+    case 'limit': return { ...g, kind: 'count', per: 'week', want: 'atMost', by: 'total', targets: from({ per: 'week' }, idea.target ?? 5), unit: idea.unit ?? 'times', difficulty: 'hard' }
     case 'count': return { ...g, kind: 'count', targets: from(g, idea.target ?? 1) }
     case 'timer': return { ...g, kind: 'timer', targets: from(g, idea.target ?? 10), unit: 'minutes' }
     case 'rating': return { ...g, kind: 'rating', want: 'any', max: 5, difficulty: 'easy' }

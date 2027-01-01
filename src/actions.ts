@@ -1,6 +1,7 @@
 import type { Area, Day, Entry, GameEvent, Goal, Reward, Settings, State } from './types'
 import { db, newId, readState, tables, todayFor } from './db'
 import { addDays, weekOf } from './logic/days'
+import { winName } from './logic/ideas'
 import type { StepOffer } from './logic/pace'
 import { isSessions, isWeekly, judge, sevenDayAverage, setNumber, targetOn } from './logic/stats'
 import { settle } from './migrate'
@@ -64,7 +65,9 @@ async function record(goal: Goal, day: Day, s: Settings, removing = false) {
     let used = 0
     for (const e of mine) {
       if (e.day >= day) {
-        e.result = judge(goal, e.day, e.value, used)
+        const r = judge(goal, e.day, e.value, used)
+        // A day won under an older rule keeps its win.
+        if (!(r === 'open' && e.result === 'win' && e.day !== day)) e.result = r
         e.slip = e.result === 'slip' ? e.slip ?? goal.slipRule ?? s.slipRule : undefined
         await db.entries.put(e)
       }
@@ -74,7 +77,7 @@ async function record(goal: Goal, day: Day, s: Settings, removing = false) {
   for (const e of mine) {
     const id = `win:${e.id}`
     if (e.result !== 'win') await db.events.delete(id)
-    else if (!(await db.events.get(id))) await db.events.put({ id, kind: 'win', day: e.day, at: e.at, title: goal.name, xp: xpFor(s, goal), goalId: goal.id, area: goal.area })
+    else if (!(await db.events.get(id))) await db.events.put({ id, kind: 'win', day: e.day, at: e.at, title: winName(goal), xp: xpFor(s, goal), goalId: goal.id, area: goal.area })
   }
   if (isWeekly(goal)) {
     const id = `week:${goal.id}:${week}`
@@ -160,6 +163,32 @@ export const saveGoal = (goal: Goal) => act(async (s, today) => {
     const id = `step:${st.id}`
     if (!st.doneOn) await db.events.delete(id)
     else if (!(await db.events.get(id))) await db.events.put({ id, kind: 'step', day: today, at: Date.now(), title: `${goal.name}: ${st.title}`, xp: s.settings.xp.step, goalId: goal.id, area: goal.area })
+  }
+})
+/**
+ * Turns a tracker that was set up as "do it" into "avoid it", and corrects the days already logged.
+ * `did`: what a tick meant. True: they did the thing. False: they stayed away from it.
+ */
+export const makeAvoid = (goal: Goal, did: boolean) => act(async (s) => {
+  const { aim: _, by: __, doing: ___, timerStartedAt: ____, ...rest } = goal
+  const next: Goal = { ...rest, per: 'day', want: 'atMost', targets: [{ from: goal.startedOn, value: 0 }], difficulty: s.settings.difficulties.some((d) => d.id === 'hard') ? 'hard' : goal.difficulty }
+  await db.goals.put(next)
+  const mine = s.entries.filter((e) => e.goalId === goal.id).sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at)
+  const xp = new Map<Day, number>()
+  for (const e of s.events) if (e.goalId === goal.id) {
+    if (e.kind === 'win') xp.set(e.day, Math.max(xp.get(e.day) ?? 0, e.xp))
+    // Wins, weeks and badges earned by doing the thing were never real. The ones for staying away are kept.
+    if (e.kind === 'win' || (did && (e.kind === 'week' || e.kind === 'badge'))) await db.events.delete(e.id)
+  }
+  await db.entries.bulkDelete(mine.map((e) => e.id))
+  for (const day of new Set(mine.map((e) => e.day))) {
+    const here = mine.filter((e) => e.day === day), id = dayId(goal.id, day)
+    const total = here.reduce((n, e) => n + e.value, 0)
+    const value = did ? total : goal.kind === 'yesno' && total === 0 ? 1 : 0
+    const result = judge(next, day, value)
+    await db.entries.put({ ...here[0], ...here.find((e) => e.note), id, value, result, slip: result === 'slip' ? next.slipRule ?? s.settings.slipRule : undefined })
+    for (const e of here) await db.logs.where('entryId').equals(e.id).modify({ entryId: id })
+    if (result === 'win') await db.events.put({ id: `win:${id}`, kind: 'win', day, at: here[0].at, title: winName(next), xp: xp.get(day) ?? xpFor(s.settings, next), goalId: goal.id, area: goal.area })
   }
 })
 export const setStatus = (goal: Goal, status: Goal['status']) => act(async (_, today) => {

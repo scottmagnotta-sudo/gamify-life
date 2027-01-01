@@ -3,7 +3,7 @@ import type { Goal, Kind, LogKind, SlipRule } from '../types'
 import { saveGoal, setStatus } from '../actions'
 import { newId } from '../db'
 import { blankGoal } from '../logic/create'
-import { iconFor } from '../logic/ideas'
+import { iconFor, isQuit } from '../logic/ideas'
 import { numberAt, setNumber, targetFrom } from '../logic/stats'
 import { SlipPicks } from './Edit'
 import { DayPicker, Field, IconPicker, NumberField, Picks, Sheet, parseNum, tone, useData } from './shared'
@@ -38,12 +38,15 @@ export function TrackerForm({ start, onClose }: { start: Goal; onClose: () => vo
   const ready = !!g.name.trim() && !(daysMode === 'some' && !days.length) && !(g.kind === 'checklist' && !withNew.length)
 
   function pickKind(kind: Kind) {
-    set({ kind, per: 'day', by: undefined, trend: undefined, want: kind === 'rating' || kind === 'journal' || kind === 'steps' ? 'any' : 'atLeast', max: kind === 'rating' ? 5 : undefined, unit: kind === 'timer' ? 'minutes' : undefined, logKind: undefined })
-    setTarget(kind === 'timer' ? 10 : kind === 'count' ? 5 : 1)
+    // Something being avoided stays that way when how it's logged changes.
+    const avoid = (g.want === 'atMost' || (isQuit(g.name) && !g.doing)) && (kind === 'yesno' || NUMERIC.includes(kind))
+    set({ kind, per: 'day', by: undefined, trend: undefined, want: avoid ? 'atMost' : kind === 'rating' || kind === 'journal' || kind === 'steps' ? 'any' : 'atLeast', max: kind === 'rating' ? 5 : undefined, unit: kind === 'timer' ? 'minutes' : undefined, logKind: undefined })
+    setTarget(avoid ? 0 : kind === 'timer' ? 10 : kind === 'count' ? 5 : 1)
     if (kind === 'steps') setDaysMode('any'); else if (g.kind === 'steps') setDaysMode('every')
   }
   function save() {
     const next: Goal = { ...g, name: g.name.trim(), unit: g.unit?.trim() || undefined, reason: g.reason?.trim() || undefined }
+    if (g.want !== 'atMost' && isQuit(next.name)) next.doing = true
     next.by = weekly ? (g.kind === 'yesno' ? 'times' : 'total') : undefined
     const value = g.kind === 'checklist' ? Math.min(target, withNew.length) : g.want === 'atMost' && g.kind === 'yesno' ? 0 : target
     const from = targetFrom(next, today)
@@ -76,9 +79,12 @@ export function TrackerForm({ start, onClose }: { start: Goal; onClose: () => vo
           <div className={section}><p className="font-semibold">What do you log?</p><Picks label="What you log" value={g.kind} onPick={pickKind} options={KINDS} /></div>
           {(g.kind === 'yesno' || numeric || g.kind === 'rating') && (
             <div className={section}><p className="font-semibold">What’s a win?</p>
-              <Picks label="What a win is" value={g.want} onPick={(want) => set({ want, per: g.kind === 'yesno' && want === 'atMost' ? 'day' : g.per, difficulty: want === 'atMost' ? 'hard' : g.difficulty })}
+              <Picks label="What a win is" value={g.want} onPick={(want) => set({ want, doing: want !== 'atMost' || undefined, per: g.kind === 'yesno' && want === 'atMost' ? 'day' : g.per, difficulty: want === 'atMost' ? 'hard' : g.difficulty })}
                 options={g.kind === 'yesno' ? [['atLeast', 'Doing it'], ['atMost', 'Avoiding it']] : g.kind === 'rating' ? [['any', 'Any rating'], ['atLeast', 'A high enough score']] : [['atLeast', 'Reaching a target'], ['atMost', 'Staying under a limit'], ['any', 'Just logging it']]} />
             </div>
+          )}
+          {g.want !== 'atMost' && isQuit(g.name) && (g.kind === 'yesno' || numeric) && (
+            <div className="rounded-xl bg-well p-4"><p>As it stands, each day you do this counts as a win.</p><button type="button" className="mt-1 min-h-11 underline" onClick={() => { set({ want: 'atMost', per: 'day', trend: undefined, doing: undefined, difficulty: 'hard' }); setTarget(0) }}>Make not doing it the win</button></div>
           )}
           {canWeek && g.want !== 'any' && <div className={section}><p className="font-semibold">Judged</p><Picks label="Judged" value={g.per} onPick={(per) => set({ per })} options={[['day', 'Each day'], ['week', 'Across the week']]} /></div>}
           {g.kind === 'rating' && <NumberField label="Highest score" min={2} value={g.max ?? 5} onChange={(n) => set({ max: Math.min(10, Math.round(n)) })} />}

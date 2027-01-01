@@ -1,7 +1,7 @@
 import type { LogKind } from '../types'
 
 export const WEEKDAYS = [0, 1, 2, 3, 4]
-export type Form = 'daily' | 'weekly' | 'avoid' | 'count' | 'timer' | 'rating' | 'journal' | 'measure' | 'steps'
+export type Form = 'daily' | 'weekly' | 'avoid' | 'limit' | 'count' | 'timer' | 'rating' | 'journal' | 'measure' | 'steps'
 
 export interface Idea {
   form: Form
@@ -20,8 +20,16 @@ const AREAS: [RegExp, string][] = [
   [/\b(learn\w*|study\w*|practi[cs]e|course|skill|lessons?|read\w*|meditat\w*|journal\w*|pray\w*|gratitude|mood|write)\b/, 'mind'],
   [/\b(on time|work|office|shift|promot\w*|job|boss|career)\b/, 'career'],
 ]
+const NEGATED = /\b(no|not|never|quit\w*|stop\w*|avoid\w*|without|less|don[’']?t|cut(ting)? (down|back|out)|giv(e|ing) up|stay(ing)? (off|away|clean)|get clean|sober|zero)\b|\w[- ]free\b/
+const VICES = /\b(drugs?|weed|marijuana|cannabis|thc|edibles|cocaine|smok(e|ing)|cigarettes?|cigars?|vap(e|es|ing)|nicotine|tobacco|alcohol|beers?|wine|drinking(?! (more |enough )?water)|getting (high|drunk)|porn\w*|gambl\w*|junk( food)?|fast food|soda|candy|sugar|doom ?scroll\w*|bit(e|ing) my nails|nail biting|binge\w*)\b/
+/** The name itself says it's about not doing something: "No smoking", "Quit vaping". */
+export const isNegated = (name: string) => NEGATED.test(name.toLowerCase())
+/** Something to avoid, even when only the thing is named: "Drugs" means fewer of them, never more. */
+export const isQuit = (name: string) => isNegated(name) || (VICES.test(name.toLowerCase()) && !/^\s*(learn|read|study|write|talk|call)\b/i.test(name))
+/** How a day without it reads in the list of wins. */
+export const winName = (g: { name: string; want: string }) => (g.want === 'atMost' && !isNegated(g.name) ? `${g.name}: none` : g.name)
+
 const FORMS: [RegExp, Omit<Idea, 'area'>][] = [
-  [/\b(no|not|quit|stop|avoid|without|less)\b/, { form: 'avoid' }],
   [/\b(sleep|asleep|bed|bedtime|lights out)\b/, { form: 'daily', lastNight: true }],
   [/\b(gym|workouts?|work out|lift|lifting|run|running|swim|yoga|cardio|exercise)\b/, { form: 'weekly', logKind: 'workout' }],
   [/\b(journal\w*|gratitude|diary)\b/, { form: 'journal' }],
@@ -35,14 +43,14 @@ const FORMS: [RegExp, Omit<Idea, 'area'>][] = [
 ]
 
 /** A first guess at how to track something from what was typed. Every part of it can be changed. */
-export function guess(text: string): Idea {
+export function guess(text: string, quit = isQuit(text)): Idea {
   const t = text.toLowerCase()
   const work = /\bwork ?outs?\b/.test(t)
   const area = work ? 'health' : AREAS.find(([r]) => r.test(t))?.[1] ?? 'health'
   const minutes = t.match(/(\d+)\s*(min|minutes?|mins)\b/)
   const count = t.match(/(\d+)\s+(glasses|cups|pages|push-?ups|sit-?ups|squats|times|steps)\b/)
   const form = FORMS.find(([r]) => r.test(t))?.[1]
-  if (form?.form === 'avoid') return { ...form, area }
+  if (quit) return { form: 'avoid', area }
   if (minutes) return { form: 'timer', area, target: Number(minutes[1]), unit: 'minutes' }
   if (count) return { form: 'count', area, target: Number(count[1]), unit: count[2] }
   const idea: Idea = { ...(form ?? { form: 'daily' }), area }

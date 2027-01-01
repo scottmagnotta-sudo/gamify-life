@@ -1,4 +1,5 @@
 import type { DatedNumber, Day, Entry, GameEvent, GapRule, Goal, Result, Settings } from '../types'
+import { isQuit } from './ideas'
 import { addDays, BACKFILL_DAYS, daysBetween, weekOf } from './days'
 
 export const WINDOW_DAYS = 45
@@ -25,11 +26,19 @@ export const isWeekly = (goal: Goal) => goal.per === 'week' && goal.want === 'at
 /** Weekly goals counted in times can be logged more than once a day. */
 export const isSessions = (goal: Goal) => isWeekly(goal) && goal.by !== 'total' && goal.logKind !== 'meal'
 
+/** Saved as something to do, though its name says it's something to avoid. They are asked which is right. */
+export const looksBackwards = (goal: Goal) =>
+  goal.want !== 'atMost' && !goal.doing && !goal.trend && ['yesno', 'count', 'amount', 'timer'].includes(goal.kind) && isQuit(goal.name)
+
 /** Decides one day's result. `before` is what the week already added up to, for weekly limits. */
 export function judge(goal: Goal, day: Day, value: number, before = 0): Result {
   const target = targetOn(goal, day)
   if (goal.want === 'any' || isWeekly(goal)) return 'win'
-  if (goal.want === 'atMost') return value > 0 && (goal.per === 'week' ? before : 0) + value > target ? 'slip' : 'win'
+  if (goal.want === 'atMost') {
+    if (value > 0 && (goal.per === 'week' ? before : 0) + value > target) return 'slip'
+    // Using some within a weekly limit holds the streak. Only a day without it adds to it.
+    return value > 0 && goal.per === 'week' ? 'open' : 'win'
+  }
   if (goal.kind === 'yesno') return value > 0 ? 'win' : 'slip'
   return value >= target ? 'win' : 'open'
 }

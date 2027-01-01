@@ -6,7 +6,7 @@ export interface Area { id: string; name: string; color: string; icon: string }
 /** How something is logged. */
 export type Kind = 'yesno' | 'count' | 'amount' | 'timer' | 'rating' | 'checklist' | 'journal' | 'steps'
 export type LogKind = 'workout' | 'meal' | 'session'
-/** win and slip are decided when logged and kept. open = something logged, target not reached (yet). */
+/** win and slip are decided when logged and kept. open = something logged, target not reached (yet), or some used within a weekly limit. */
 export type Result = 'win' | 'slip' | 'open'
 
 /** A number that applies from `from` onwards. Earlier days keep the number they had. */
@@ -38,6 +38,8 @@ export interface Goal {
   days?: number[]
   /** About the night before, so it is checked in the next morning. */
   lastNight?: boolean
+  /** The name sounds like something to avoid, but they said doing it is the win. */
+  doing?: boolean
   /** Id of a difficulty in settings; decides the XP. */
   difficulty: string
   /** Chosen icon. Left out: picked from the name, then the life area. */

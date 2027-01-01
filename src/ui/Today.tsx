@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { Goal } from '../types'
-import { acceptStep, achieve, addSession, addTo, allGood, declineStep, finishStep, isYesNo, saveDay, saveSettings, startTimer, stopTimer, yesValue } from '../actions'
+import { acceptStep, achieve, addSession, addTo, allGood, declineStep, finishStep, isYesNo, makeAvoid, saveGoal, saveDay, saveSettings, startTimer, stopTimer, yesValue } from '../actions'
 import { db } from '../db'
 import { saveFile } from '../backup'
 import { addDays, formatDay } from '../logic/days'
 import { levelFor, levelName, TOTAL, xpOf } from '../logic/game'
-import { iconFor } from '../logic/ideas'
+import { iconFor, winName } from '../logic/ideas'
 import { stepOffer } from '../logic/pace'
-import { isScheduled, isSessions, isWeekly, sevenDayAverage } from '../logic/stats'
+import { isScheduled, isSessions, isWeekly, looksBackwards, sevenDayAverage } from '../logic/stats'
 import { calmPace } from '../defaults'
 import { voice } from '../voice'
 import { Icon } from './icons'
@@ -24,8 +24,8 @@ export function Today() {
   const { goals, events, settings, today, open, run, statsOf } = useData()
   const active = goals.filter((g) => g.status === 'active' && !g.achievedOn)
   const due = active.filter((g) => !isWeekly(g) && isScheduled(g, today))
-  const left = due.filter((g) => { const r = statsOf(g).states.get(today); return !r || r === 'open' })
-  const quick = left.filter((g) => isYesNo(g) && !statsOf(g).states.has(today))
+  const left = due.filter((g) => { const r = statsOf(g).states.get(today); return !r || (r === 'open' && g.want !== 'atMost') })
+  const quick = left.filter((g) => isYesNo(g) && !looksBackwards(g) && !statsOf(g).states.has(today))
   const won = active.filter((g) => statsOf(g).states.get(today) === 'win').length
   const xp = xpOf(events), level = levelFor(xp, settings.curve, TOTAL)
   const running = settings.bored.running
@@ -114,7 +114,7 @@ function Row({ goal }: { goal: Goal }) {
     }
     if (isYesNo(goal) && !result) {
       const log = goal.logKind && { label: 'Details', do: () => open({ type: 'log' as const, goalId: goal.id, day: today }) }
-      return run(goal.name, saveDay(goal, today, { value: yesValue(goal) }), log || undefined)
+      return run(winName(goal), saveDay(goal, today, { value: yesValue(goal) }), log || undefined)
     }
     details()
   }
@@ -125,11 +125,13 @@ function Row({ goal }: { goal: Goal }) {
     : goal.trend ? (entries.length ? `Last ${withUnit([...entries].sort((x, y) => x.day.localeCompare(y.day)).at(-1)!.value, goal.unit)}` : 'Add your first number')
     : !isScheduled(goal, today) && !result ? (goal.days?.length ? 'Day off' : 'Whenever you like')
     : ['count', 'amount', 'timer', 'checklist', 'rating'].includes(goal.kind) && goal.want === 'atLeast' ? `${num(s.now)} of ${num(s.target)}${goal.unit ? ` ${goal.unit}` : ''}`
+    : goal.want === 'atMost' ? (!result ? 'Tap if you had none' : result === 'slip' && s.window.of < 2 ? 'Slipped today' : s.target > 0 ? `Limit ${num(s.target)}${goal.unit ? ` ${goal.unit}` : ''} a day` : s.window.of > 1 ? `${s.window.wins} of the last ${s.window.of} days without it` : 'None today')
     : s.window.of > 1 ? `${s.window.wins} of the last ${s.window.of}` : goal.lastNight ? 'Last night' : a.name
   const big = steps ? (goal.steps?.length ? `${goal.steps.filter((x) => x.doneOn).length}/${goal.steps.length}` : '')
     : goal.trend ? (entries.length ? num((goal.smooth ? sevenDayAverage(entries) : [...entries].sort((x, y) => x.day.localeCompare(y.day)).at(-1)!.value)!) : '') : s.streak
   const face = timing ? clock((Date.now() - goal.timerStartedAt!) / 1000)
     : result === 'slip' ? '–'
+    : goal.want === 'atMost' && result === 'open' ? num(entries.find((e) => e.day === today)?.value ?? 0)
     : isWeekly(goal) || (counting && !won) ? `${num(s.now, 0)}/${num(s.target, 0)}`
     : won && !(steps && nextStep) ? '✓' : null
   const does = steps ? (nextStep ? 'finish this step' : 'open') : timing ? 'stop the timer' : isSessions(goal) || counting ? 'add one' : goal.kind === 'timer' && goal.want !== 'atMost' ? 'start the timer' : isYesNo(goal) && !result ? (goal.want === 'atMost' ? 'none today' : 'done') : 'open'
@@ -150,11 +152,23 @@ function Row({ goal }: { goal: Goal }) {
               </span>
             )}
           </span>
-          {big !== '' && <span className="figure shrink-0 text-4xl leading-none" aria-label={goal.trend || steps ? undefined : `${big} day streak`}>{big}</span>}
+          {big !== '' && <span className="figure shrink-0 text-4xl leading-none" aria-label={goal.trend || steps ? undefined : goal.want === 'atMost' && !s.target ? `${big} days without it` : `${big} day streak`}>{big}</span>}
         </button>
       </div>
       {steps && !nextStep && !!goal.steps?.length && (
         <div className="flex gap-2 px-3 pb-3"><button className="key flex-1" onClick={() => run(goal.name, achieve(goal))}>I achieved it</button><button className="key-quiet" onClick={() => open({ type: 'edit', goal })}>Add a step</button></div>
+      )}
+      {looksBackwards(goal) && (
+        <div className="px-3 pb-3">
+          <p className="font-semibold">{entries.length ? 'This sounds like something to avoid, but each tick counts as doing it. What did your ticks mean?' : 'This sounds like something to avoid. Count the days without it?'}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {entries.length ? <>
+              <button className="key" onClick={() => run(`${goal.name}: fixed`, makeAvoid(goal, false))}>I didn’t do it</button>
+              <button className="key" onClick={() => run(`${goal.name}: fixed`, makeAvoid(goal, true))}>I did it</button>
+            </> : <button className="key" onClick={() => run(`${goal.name}: fixed`, makeAvoid(goal, false))}>Yes</button>}
+            <button className="key-quiet" onClick={() => run('Left as it is', saveGoal({ ...goal, doing: true }))}>Leave it</button>
+          </div>
+        </div>
       )}
       {offer && (
         <div className="px-3 pb-3">

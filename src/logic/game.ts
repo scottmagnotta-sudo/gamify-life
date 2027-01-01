@@ -1,5 +1,6 @@
 import type { Condition, Curve, Day, GameEvent, Quest, Settings, State } from '../types'
 import { addDays } from './days'
+import { winName } from './ideas'
 import { stats } from './stats'
 
 export const TOTAL = 'total'
@@ -59,7 +60,7 @@ export function newAwards(state: State, today: Day, at: number): GameEvent[] {
         if (b.when.area && g.area !== b.when.area) continue
         const id = `badge:${b.id}:${g.id}`
         if (!have.has(id) && progress({ ...b.when, goalId: g.id }, state, today) >= b.when.count)
-          award({ id, kind: 'badge', title: `${b.name}: ${g.name}`, icon: b.icon, xp: b.xp, area: g.area, goalId: g.id })
+          award({ id, kind: 'badge', title: `${b.name}: ${winName(g)}`, icon: b.icon, xp: b.xp, area: g.area, goalId: g.id })
       }
     } else {
       const id = `badge:${b.id}`

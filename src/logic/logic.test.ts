@@ -140,13 +140,13 @@ describe('every kind of tracker', () => {
 
 describe('weekly limits', () => {
   const g = goal({ kind: 'count', per: 'week', want: 'atMost', by: 'total', targets: [{ from: MON, value: 5 }] })
-  it('win within the limit and slip once over it', () => {
+  it('hold the streak within the limit, win on days with none, and slip once over it', () => {
     const e = log(g, [['2027-01-04', 3], ['2027-01-05', 2], ['2027-01-06', 0], ['2027-01-07', 1], ['2027-01-08', 0]])
-    expect(e.map((x) => x.result)).toEqual(['win', 'win', 'win', 'slip', 'win'])
-    expect(see(g, e, '2027-01-08')).toMatchObject({ streak: 1, best: 3, now: 6, cleanDays: 2 })
+    expect(e.map((x) => x.result)).toEqual(['open', 'open', 'win', 'slip', 'win'])
+    expect(see(g, e, '2027-01-08')).toMatchObject({ streak: 1, best: 1, now: 6, cleanDays: 2 })
   })
   it('start fresh each Monday', () => {
-    expect(see(g, log(g, [['2027-01-10', 5], ['2027-01-11', 5]]), '2027-01-11')).toMatchObject({ streak: 2, now: 5 })
+    expect(see(g, log(g, [['2027-01-10', 5], ['2027-01-11', 5]]), '2027-01-11')).toMatchObject({ streak: 0, best: 0, now: 5 })
   })
 })
 
