@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+
+/* Black board, four metals. Colour is earned: it spreads where something has been done. */
+@theme static {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --color-floor: #000000;
+  --color-slab: #17181a;
+  --color-well: #26282b;
+  --color-edge: #44474b;
+  --color-chalk: #f3f2ef;
+  --color-haze: #a4a7ab;
+  --color-ink: #0a0a0a;
+  --color-health: #e0744c;
+  --color-wealth: #d3a94a;
+  --color-mind: #7fa9cf;
+  --color-career: #6fb39a;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  --radius-3xl: 8px;
+}
+
+@layer base {
+  html { background: var(--color-floor); color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-floor text-chalk font-sans antialiased; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+  h1, h2, h3 { font-weight: 680; font-stretch: 112%; letter-spacing: -.015em; text-wrap: balance; }
+  button { cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 2px solid var(--color-chalk); outline-offset: 3px; }
+  input, textarea, select { font-size: 1rem; }
+}
+
+@layer components {
+  /* Numbers are the display type: narrow, heavy, tall. */
+  .figure { font-weight: 760; font-stretch: 68%; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+  .key {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 font-semibold text-ink;
+    background: var(--tone, var(--color-chalk));
+    transition: filter 120ms, transform 120ms;
+  }
+  .key:active:not(:disabled) { filter: brightness(.82); transform: scale(.985); }
+  .key:disabled { background: var(--color-well); color: var(--color-haze); cursor: default; }
+  .key-quiet { @apply inline-flex min-h-12 items-center justify-center rounded-xl bg-well px-4 font-semibold; }
+  .key-quiet:active { background: var(--color-edge); }
+  .field { @apply min-h-12 w-full rounded-xl border border-edge bg-floor px-4 text-chalk placeholder:text-haze/70; }
+  .field:focus { border-color: var(--tone, var(--color-chalk)); outline: none; }
+  textarea.field { @apply py-3; }
+  .pick { @apply min-h-11 rounded-xl bg-well px-4 text-left font-medium; }
+  .pick[aria-pressed='true'] { background: var(--tone, var(--color-chalk)); @apply font-semibold text-ink; }
+
+  /* Goal slab. A win sweeps its metal across from the left and lights the number. */
+  .slab {
+    @apply rounded-3xl bg-slab p-4;
+    background-image: linear-gradient(color-mix(in oklab, var(--tone, transparent) 26%, var(--color-slab)) 0 0);
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    transition: background-size 420ms cubic-bezier(.2, .8, .2, 1);
+  }
+  .slab[data-won='true'] { background-size: 100% 100%; --sub: color-mix(in oklab, var(--color-chalk) 82%, var(--tone)); }
+  .slab[data-won='true'] .figure { color: var(--tone); }
+  .slab[data-won='true'] .key-quiet { background: rgb(0 0 0 / .35); }
+  .sub { color: var(--sub, var(--color-haze)); }
+
+  /* The one-tap target at the start of each row. */
+  .check { @apply m-2 grid w-16 shrink-0 place-items-center rounded-xl; min-height: 4rem; color: var(--tone); box-shadow: inset 0 0 0 2px var(--tone); transition: transform 120ms, background-color 200ms; }
+  .check:active { transform: scale(.94); }
+  .check[data-on='true'] { background: var(--tone); }
+  .check[data-on='true'], .slab[data-won='true'] .check[data-on='true'] .figure { color: var(--color-ink); }
+  .check[data-live='true'] { background: var(--color-chalk); color: var(--color-ink); box-shadow: none; }
+
+  /* One day in the week strip: a bar that fills when it's won. */
+  .bar { @apply block h-1.5 w-full rounded-full; background: var(--color-edge); }
+  .bar[data-s='win'] { background: var(--tone); }
+  .bar[data-s='slip'] { background: none; box-shadow: inset 0 0 0 1.5px var(--color-haze); }
+  .bar[data-s='edit'] { background: none; box-shadow: inset 0 0 0 1.5px var(--tone); }
+  .bar[data-s='open'] { background: linear-gradient(90deg, var(--tone) 45%, var(--color-edge) 45%); }
+  .bar[data-s='off'] { background: none; border-top: 2px dotted var(--color-edge); border-radius: 0; height: 4px; margin-top: 2px; }
+
+  .party { animation: flood 320ms cubic-bezier(.2, .8, .2, 1); }
+  .party-text { animation: land 380ms 180ms cubic-bezier(.2, 1.2, .3, 1) both; }
+
+  dialog.sheet {
+    @apply m-0 mx-auto mt-auto w-full max-w-lg rounded-t-3xl bg-slab p-0 text-chalk;
+    max-height: min(92dvh, 100%);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  dialog.sheet::backdrop { background: rgb(0 0 0 / .75); }
+  dialog.sheet[open] { animation: rise 220ms cubic-bezier(.2, .9, .3, 1); }
+}
+@keyframes flood { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes land { from { transform: translateY(24px) scale(.96); opacity: 0; } }
+@keyframes rise { from { transform: translateY(30%); } }
+@media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
