@@ -57,6 +57,7 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
             <p className="mb-2 text-haze">Or start from one of these</p>
             <Picks label="Ideas" value={undefined} onPick={setText} options={ideas.map((s) => [s, s])} />
           </div>
+          <button type="button" className="key" onClick={() => open({ type: 'ideas' })}>Browse all ideas</button>
           <button type="button" className="key-quiet" onClick={() => open({ type: 'edit', goal: blankGoal(id, settings.areas[0].id, today, goals) })}>Build one from scratch</button>
         </> : <>
           <div>

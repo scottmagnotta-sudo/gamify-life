@@ -79,6 +79,7 @@ export function App() {
   if (!ctx.settings.setUp) return <DataContext value={ctx}><Quiz /></DataContext>
 
   const close = () => open(null)
+  if (sheet?.type === 'ideas') return <DataContext value={ctx}><Quiz onClose={() => { close(); scrollTo(0, 0) }} /></DataContext>
   return (
     <DataContext value={ctx}>
       <main className="mx-auto max-w-lg px-4 pb-40" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1.25rem)' }}>

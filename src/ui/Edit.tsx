@@ -18,15 +18,17 @@ const PAGES: [Page, string, string][] = [
   ['xp', 'XP and levels', 'What wins are worth, and level names'], ['streaks', 'Streaks and slips', 'What happens when you slip or forget'],
   ['bored', 'Boredom list', 'What to do instead'], ['settings', 'Settings and backup', 'Your data, day end and pace'],
 ]
-export const DAY_ENDS: [number, string][] = [[0, 'Midnight'], [2, '2 AM'], [3, '3 AM'], [5, '5 AM']]
+export const DAY_ENDS: [number, string][] = [[0, 'Midnight'], [1, '1 AM'], [2, '2 AM'], [3, '3 AM'], [4, '4 AM'], [5, '5 AM'], [6, '6 AM']]
 
 export function Edit() {
   const [page, setPage] = useState<Page>()
+  const { open } = useData()
   const go = (p?: Page) => { setPage(p); scrollTo(0, 0) }
   if (!page) return (
     <>
       <h1 className="mb-6 text-4xl leading-none">Edit</h1>
       <ul className="grid gap-2">
+        <li><button className="w-full rounded-2xl bg-slab p-4 text-left" onClick={() => { open({ type: 'ideas' }); scrollTo(0, 0) }}><span className="block font-semibold">Browse all ideas</span><span className="text-haze">The quiz’s full lists. Only adds, never changes what you have</span></button></li>
         {PAGES.map(([id, name, hint]) => <li key={id}><button className="w-full rounded-2xl bg-slab p-4 text-left" onClick={() => go(id)}><span className="block font-semibold">{name}</span><span className="text-haze">{hint}</span></button></li>)}
       </ul>
     </>

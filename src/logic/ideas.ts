@@ -70,4 +70,3 @@ export const SUGGESTIONS = [
   'Asleep by 11 PM', 'Take my vitamins', 'No junk food', 'On time to work', 'Date night', 'Meditate 10 minutes',
   'Drink 8 glasses of water', 'Learn a new skill', 'Journal', 'Mood', 'Up by 7 AM',
 ]
-export const DAILY_SUGGESTIONS = ['Take my vitamins', 'Asleep by 11 PM', 'Up by 7 AM', 'On time to work']

@@ -27,6 +27,7 @@ This repository is public. Never put the user's answers, goals or habits in code
 - Weekly targets: finishing one creates a `week` event worth `weekAdds` streak days. Targets are minimums; extras count.
 - Below a daily target is `open`, not a slip. Using some within a weekly limit is also `open`: it holds the streak, and only a day with none adds to it.
 - A streak must never grow from doing something being avoided. `isQuit` (`src/logic/ideas.ts`) spots quitting words and named vices; `looksBackwards` trackers ask on Today and `makeAvoid` corrects them and their past days.
+- `src/library.ts` holds every choice in the quiz and “Browse all ideas” (the same screens, reopened). Reopening only adds trackers and never touches existing ones. Keep it generic: it is public.
 
 ## Data
 - `src/db.ts`: Dexie. Changing stored data needs a new version with an upgrade, a pre-upgrade copy in `safety`, and a test like `src/migrate.test.ts`. Old backups must still restore (`src/backup.ts`).

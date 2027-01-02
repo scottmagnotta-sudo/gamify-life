@@ -10,6 +10,7 @@ export type SheetState =
   | { type: 'add' }
   | { type: 'edit'; goal: Goal }
   | { type: 'bored' }
+  | { type: 'ideas' }
 
 export interface AppData extends State {
   today: Day
